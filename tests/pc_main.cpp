@@ -1015,6 +1015,7 @@ int main(int argc, char** argv) {
           static const char* ERA_R[4] = {"80", "10", "16", "25"};
           auto endurance = [](int r) { return r == RADIO_RET_HYPER_WALL || r == RADIO_RET_GT3_STOPPED || r == RADIO_FCY || r == RADIO_HYPER_BEHIND || r == RADIO_TIRED || r == RADIO_DRIVER_LIMIT; };
           for (const char* er : ERA_R) for (int r = 0; r < RADIO_COUNT; r++) { if (endurance(r)) continue;
+              if (r == 0) sound::freeEffects();       // (one era per race, as in the game: the clips go between races)
               snprintf(nm, sizeof nm, "%s_%s", er, RADIO_FILE[r]); if (!sound::radio(nm)) { miss++; fprintf(stderr, "  missing %s\n", nm); }
               if (radioSwears(r)) { snprintf(nm, sizeof nm, "%s_%s_swear", er, RADIO_FILE[r]); if (!sound::radio(nm)) { miss++; fprintf(stderr, "  missing %s\n", nm); } } }
           fprintf(stderr, "clips: %d lines, %d missing\n", RADIO_COUNT, miss); }

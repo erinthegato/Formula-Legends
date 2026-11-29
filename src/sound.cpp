@@ -67,7 +67,7 @@ bool mOnce = false;                     // the forced piece plays once (intro)  
 volatile bool mDirect = false;          // straight to the speakers / headphones, no PA effect
 
 // ---------------- one-shot sounds (pit crew, thunder, radio) and the rain loop, DATA/sfx/*.raw
-const int MAX_SFX = 160;
+const int MAX_SFX = 256;                // (a race may play ~100 different engineer lines, besides the effects)
 Clip sfx[MAX_SFX]; int sfxCount = 0;
 struct Shot { volatile int clip = -1; volatile float vol = 0, pan = 0; volatile bool loop = false; float pos = 0, g = 0;
               int decAt = -1, decClip = -1, dec[2] = {0, 0}, cur = 0; };   // ADPCM: decoded up to sample decAt (audio thread)
@@ -473,13 +473,16 @@ void play(const char* name, float vol, float pan) {
     s.clip = -1; s.pos = 0; s.g = vol; s.vol = vol; s.pan = clampf(pan, -1, 1); s.loop = false;
     s.clip = c;
 }
+// the clip table keeps the names' pointers: radio() and voice() hold the strings, until freeEffects
+static char radioKeep[256][48]; static int radioNk = 0;
+static char voiceKeep[64][48]; static int voiceNk = 0;
 bool radio(const char* name) {
     char full[48]; snprintf(full, sizeof full, "radio_%s", name);
-    static char keep[128][48]; static int nk = 0;
+    auto& keep = radioKeep; int& nk = radioNk;
     // the clip table keeps the name pointer: hold the strings
     const char* key = nullptr;
     for (int i = 0; i < nk; i++) if (!strcmp(keep[i], full)) key = keep[i];
-    if (!key && nk < 128) { strcpy(keep[nk], full); key = keep[nk++]; }
+    if (!key && nk < 256) { strcpy(keep[nk], full); key = keep[nk++]; }
     if (!key) return false;
     int c = sfxFor(key);
     if (c < 0) return false;
@@ -491,7 +494,7 @@ bool radio(const char* name) {
 bool radioBusy() { return shots[4].clip >= 0; }
 // a voice in the garage (DATA/sfx/<name>.raw, not radio-filtered): its own channel, so it never cuts the radio off
 bool voice(const char* name) {
-    static char keep[64][48]; static int nk = 0;
+    auto& keep = voiceKeep; int& nk = voiceNk;
     const char* key = nullptr;
     for (int i = 0; i < nk; i++) if (!strcmp(keep[i], name)) key = keep[i];
     if (!key && nk < 64 && strlen(name) < 47) { strcpy(keep[nk], name); key = keep[nk++]; }
@@ -553,6 +556,7 @@ int freeEffects() {
     for (int i = 0; i < sfxCount; i++) { kb += (sfx[i].adp ? sfx[i].len / 2 : (sfx[i].ulaw ? sfx[i].len : sfx[i].len * 2)) / 1024; sys::freeFile(sfx[i].data); sfx[i] = Clip(); }
     for (auto& s : shots) { s.decClip = -1; s.decAt = -1; }
     sfxCount = 0;
+    radioNk = voiceNk = 0;          // (their names went with the clips)
     sfxHold = false;
     return kb;
 }
