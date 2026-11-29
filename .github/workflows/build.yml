@@ -129,6 +129,10 @@ jobs:
       - name: Strong steering help never spins (every era, abuse at Spa)
         run: |
           for car in 3 13 23 33; do ./fl_test nospin spa $car 2; done
+      - name: AI levels (a lap at each, Very easy and Ludicrously easy slower than Easy)
+        env:
+          ASAN_OPTIONS: detect_leaks=0
+        run: ./fl_test_asan difflap imola 0
       - name: Physics (air / track temperature by the clock, each tyre's wear, saves, low ride bottoming)
         env:
           ASAN_OPTIONS: detect_leaks=0
