@@ -599,8 +599,17 @@ void Game::updateRace(float dt, const Pad& p) {
     if (digital) padLast = true; else if (target != 0 || fabsf(steer) < 0.01f) padLast = false;
     steer += clampf(target - steer, -rate * dt, rate * dt);
     // R accelerates and L brakes as well as the bound buttons (only while driving)
-    float thr = held(p, ACT_ACCEL) || p.r ? 1.0f : (p.stickY < -0.4f ? -p.stickY : 0);
-    float brk = held(p, ACT_BRAKE) || p.l ? 1.0f : (p.stickY > 0.4f ? p.stickY : 0);
+    // The buttons are on/off, a driver's foot isn't: a held throttle button opens it fully in 0.25 s
+    // (like a firm squeeze -- an instant 0 -> 100 % is what kicks the rear out of a slow corner, and a
+    // button can't do anything else), and the brake button reaches full pressure in 0.12 s. Letting go
+    // is quicker: 0.08 s off the throttle, 0.1 s off the brake. The sticks are unchanged.
+    {
+        bool tb = held(p, ACT_ACCEL) || p.r, bb = held(p, ACT_BRAKE) || p.l;
+        thrBtn = tb ? fminf(1.0f, thrBtn + dt * 4.0f) : fmaxf(0.0f, thrBtn - dt * 12.5f);
+        brkBtn = bb ? fminf(1.0f, brkBtn + dt * 8.5f) : fmaxf(0.0f, brkBtn - dt * 10.0f);
+    }
+    float thr = fmaxf(thrBtn, p.stickY < -0.4f ? -p.stickY : 0);
+    float brk = fmaxf(brkBtn, p.stickY > 0.4f ? p.stickY : 0);
     // PS Vita right stick: analogue throttle (up) and brake (down), from a light touch to full
     // (Settings: only when the right stick is set to throttle / brake; otherwise it moves the camera)
     if (cfg.rstick == 1 && p.rstickY < 0) thr = fmaxf(thr, clampf((-p.rstickY - 0.10f) / 0.85f, 0, 1));

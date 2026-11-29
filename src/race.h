@@ -351,6 +351,8 @@ struct Race {
     Car& player() { return cars[playerIdx]; }
     // position in the car's own class (Formula Legends: one class, so the overall position)
     int classPosition(const Car& c) const { int p = 1; for (const Car& o : cars) if (&o != &c && o.def->cls == c.def->cls && o.position < c.position) p++; return p; }
+    // what the AI would do in the player's car now (the d-pad test's scripted driver)
+    void aiInputs(float dt, float skill, float& steer, float& thr, float& brk);
     int classCount(int cls) const { int n = 0; for (const Car& o : cars) if ((int)o.def->cls == cls) n++; return n; }
     // a bad day: outside the top half of the field (and off the podium)
     bool badResult(const Car& c) const { int n = classCount((int)c.def->cls); return classPosition(c) > (n / 2 > 3 ? n / 2 : 3); }
