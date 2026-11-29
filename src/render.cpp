@@ -1310,6 +1310,16 @@ void Renderer::drawHUD(const Race& r, int mode) {
     gfx::setBlend(true);
     char b[48];
     u32 panel = RGBA(0, 0, 0, 120), white = RGBA(255, 255, 255), dim = RGBA(190, 200, 215);
+    // Settings > Cockpit display: the car's own instruments only (the dash and the wheel screen already
+    // show the position, the times and the race progress: no boxes, no map), with the timing boxes and
+    // map, with every HUD element, or the virtual HUD (the car's screens off; also with the wheel hidden)
+    const bool inCockpit = mode == CAM_COCKPIT;
+    const int show = cfg.hideWheel ? 3 : cfg.cockpitShow;
+    const bool lean = inCockpit && show == 0;
+    // Settings > HUD (or the HUD button): light -- position, lap, speed and gear; full; telemetry
+    const bool light = cfg.hudMode == 0;
+    hudLight = light || lean;
+    if (!lean) {
     // position + lap
     gfx::drawFill2D(6, 6, 104, 40, panel);
     snprintf(b, sizeof b, "P%d", c.position);
@@ -1338,6 +1348,7 @@ void Renderer::drawHUD(const Race& r, int mode) {
         font.draw(48, 30, r.chequered ? (r.session == SES_PRACTICE ? "PRAC  FLAG" : "QUALI FLAG") : b, r.chequered ? RGBA(255, 255, 255) : dim, 0.8f);
     }
     // times
+    if (!light) {
     gfx::drawFill2D(SCREEN_W - 128, 6, 122, 46, panel);
     formatTime(b, r.countdown > 0 ? 0 : r.time - c.lapStart);
     font.drawRight(SCREEN_W - 12, 7, b, white, 1.15f);
@@ -1347,8 +1358,10 @@ void Renderer::drawHUD(const Race& r, int mode) {
     formatTime(t2, c.lastLap);
     snprintf(b, sizeof b, "LAST %s", t2);
     font.drawRight(SCREEN_W - 12, 37, b, dim, 0.8f);
-    // speed + gear (the cockpit has its own displays, unless its wheel is hidden)
-    if (mode != CAM_COCKPIT || cfg.hideWheel) drawSpeedBox(c);
+    }
+    }
+    // speed + gear (in the cockpit: with every HUD element; with its wheel hidden, always)
+    if (mode != CAM_COCKPIT || cfg.hideWheel || cfg.cockpitShow >= 2) drawSpeedBox(c);
     // DRS: grey when the zones are live, outlined green when this car has it for the next zone, solid when open
     if (r.ep().drs && r.session != SES_RACE ? true : r.drsOn) {
         if (r.ep().drs) {
@@ -1362,9 +1375,11 @@ void Renderer::drawHUD(const Race& r, int mode) {
             font.drawCentre(x + 20, y + 1, "DRS", open || have ? RGBA(255, 255, 255) : RGBA(130, 130, 140), 0.85f);
         }
     }
-    // map
-    gfx::drawFill2D(6, SCREEN_H - 86, 80, 80, RGBA(0, 0, 0, 90));
-    drawMap(r.track, &r, 10, SCREEN_H - 82, 72, RGBA(230, 230, 230, 200));
+    // map (not on the light HUD, nor with the cockpit's instruments only)
+    if (!lean && !light) {
+        gfx::drawFill2D(6, SCREEN_H - 86, 80, 80, RGBA(0, 0, 0, 90));
+        drawMap(r.track, &r, 10, SCREEN_H - 82, 72, RGBA(230, 230, 230, 200));
+    }
     // start lights
     bool lights = r.countdown > 0 && r.cars[0].startDelay <= 0 && r.player().startDelay <= 0;
     for (const Car& o : r.cars) if (o.startDelay > 0) lights = false;
@@ -1385,6 +1400,7 @@ void Renderer::drawHUD(const Race& r, int mode) {
         font.drawCentre(SCREEN_W / 2, 130, b, RGBA(255, 220, 60), 0.9f);
     }
     drawRaceInfo(r);
+    if (cfg.hudMode == 2 && !lean && !hudManage && r.session == SES_RACE) drawTelemetry(r);
     drawQte(r);
     drawLaunch(r);
     gfx::setBlend(true); gfx::setDepthTest(false);

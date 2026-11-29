@@ -481,6 +481,16 @@ void Game::updateRace(float dt, const Pad& p) {
         } else if (bindPressed(p, ACT_CAMERA)) cam = (cam + 1) % CAM_COUNT;
     }
     if (bindPressed(p, ACT_MAP) && !manage && !race.qte.on) race.cycleMap();
+    // the HUD: light -> full -> telemetry (its button, or a tap on the Vita's screen)
+    {
+        bool tap = input::hasTouch() && p.touches > 0 && prev.touches == 0 && !race.qte.on && !manage
+                   && !(p.tx[0] < 92 && p.ty[0] > SCREEN_H - 90);       // (not the map's corner: that tap changes the map)
+        if (bindPressed(p, ACT_HUD) || tap) {
+            static const char* HN[3] = {"HUD: light", "HUD: full", "HUD: telemetry"};
+            cfg.hudMode = (cfg.hudMode + 1) % 3; cfg.save();
+            race.message(HN[cfg.hudMode], RGBA(150, 200, 255));
+        }
+    }
     if (bindPressed(p, ACT_DRS) && !manage && !race.qte.on) race.drsPress = true;
     // pit request: box this lap (press again to cancel)
     if (bindPressed(p, ACT_PIT) && me.pit == PIT_NONE && !me.finished) {
@@ -1252,10 +1262,11 @@ void Game::updateOptions(const Pad& p, int dx, int dy, bool ok, bool back) {
     if ((dx || ok) && id == 19) { cfg.mirror = !cfg.mirror; cfg.save(); return; }
     if ((dx || ok) && id == 17) { cfg.hideWheel = !cfg.hideWheel; cfg.save(); return; }
     if ((dx || ok) && id == 18) {
-        if (cfg.hideWheel) { cfg.cockpitHud = !cfg.cockpitHud; cfg.save(); }
-        else { snprintf(note, sizeof note, "Hide the steering wheel first"); noteT = 1.5f; }
+        if (!cfg.hideWheel) { cfg.cockpitShow = (cfg.cockpitShow + (dx ? dx : 1) + 3) % 3; cfg.save(); }
+        else { snprintf(note, sizeof note, "Show the steering wheel first"); noteT = 1.5f; }
         return;
     }
+    if ((dx || ok) && id == 21) { cfg.hudMode = (cfg.hudMode + (dx ? dx : 1) + 3) % 3; cfg.save(); return; }
     if (dx) {
         auto step = [&](int& v, int lo, int hi) { v += dx; if (v < lo) v = lo; if (v > hi) v = hi; };
         bool custom = false;
@@ -1290,7 +1301,7 @@ int Game::optRows(int* ids) const {
     int n = 0;
     if (optCat == OC_SOUND) { for (int i = 0; i <= 4; i++) ids[n++] = i; ids[n++] = 20; }
     if (optCat == OC_DISPLAY) for (int i = 5; i <= 12; i++) ids[n++] = i;
-    if (optCat == OC_CAMERA) { ids[n++] = 13; ids[n++] = 14; ids[n++] = 17; ids[n++] = 18; if (input::hasTouch()) ids[n++] = 19; }
+    if (optCat == OC_CAMERA) { ids[n++] = 13; ids[n++] = 14; ids[n++] = 21; ids[n++] = 17; ids[n++] = 18; if (input::hasTouch()) ids[n++] = 19; }
     ids[n++] = 16;   // Back
     return n;
 }

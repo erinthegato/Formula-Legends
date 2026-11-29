@@ -15,6 +15,9 @@ struct Camera { V3 eye, fwd, up; float fov = 60; };
 struct Renderer {
     float sceneAspect = (float)SCREEN_W / SCREEN_H;   // drawScene's width / height (the mirror is wider)
     bool sceneMirrorX = false;                       // drawScene flipped left-right (a mirror)
+    bool hudLight = false;                           // drawHUD -> drawRaceInfo: the light HUD (no car status panel)
+    void drawTelemetry(const Race& r);               // the telemetry HUD's panel (Settings: HUD, or the HUD button)
+    bool hudManage = false;                          // drawHUD: managing (no HUD panels in the way)
     bool sceneLite = false;                          // drawScene: road and cars only (the mirror)
     Model carModel[48];
     bool carLoaded[48] = {};

@@ -1332,6 +1332,7 @@ int main(int argc, char** argv) {
         g.startRace();
         if (g.screen != SCR_RACE) { fprintf(stderr, "race did not start\n"); return 1; }
         if (getenv("EMR_CLOCK")) g.race.startHour = (float)atof(getenv("EMR_CLOCK"));   // time of day at the start (22 = night)
+        if (getenv("FL_HUD")) cfg.hudMode = atoi(getenv("FL_HUD"));   // the HUD in the shots: 0 light, 1 full, 2 telemetry
         size_t si = 0;
         std::vector<int16_t> wav;
         float simT = -4;
