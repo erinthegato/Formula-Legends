@@ -1,6 +1,7 @@
 // The menus live inside a 3D pit garage: the car sits in its box, and every menu is a screen or
 // board standing in the garage (a monitor on a stand, the big wall screen, a pit board). The camera
 // walks from one to the next. The same panel code draws the settings flat over a paused race.
+#include "setupeng.h"
 #include "trophies.h"
 #include "setups.h"
 #include "game.h"
@@ -532,6 +533,7 @@ void Game::screenSetupComputer(Panel& P, bool trackGarage) {
     snprintf(v[SR_DRIVE], 40, trackGarage ? "DRIVE OUT" : "< Race settings");
     snprintf(v[SR_FLYING], 40, "FLYING LAP");
     snprintf(v[SR_TIME], 40, "Time  < x%d >", (int)(raceLoaded ? race.timeAccel : 1));
+    snprintf(v[SR_ASK], 40, "Ask the engineer  (%d laps)", setupeng::cleanLaps());
     snprintf(v[SR_SKIP], 40, raceLoaded && race.set.timeTrial ? "End time trial" : (raceLoaded && race.session == SES_PRACTICE ? "Skip to qualifying" : "Skip to the race"));
     int rows = trackGarage ? SR_ROWS : SR_DRIVE + 1;
     bool active = setupPage || trackGarage;
@@ -541,7 +543,7 @@ void Game::screenSetupComputer(Panel& P, bool trackGarage) {
         bool sealed = pf && i < SR_BRAKEF;
         bool timeOff = i == SR_TIME && raceLoaded && race.set.sessionMin <= 5;
         if (i == setupSel && active) P.fill(3, y - 2, 170, rowH - 1, sealed || timeOff ? RGBA(120, 120, 130, 230) : RGBA(80, 180, 255, 230));
-        u32 col = i == setupSel && active ? INK : (sealed || timeOff ? DIM : (i == SR_DRIVE || i == SR_FLYING ? GOLD : WHITE));
+        u32 col = i == setupSel && active ? INK : (sealed || timeOff ? DIM : (i == SR_DRIVE || i == SR_FLYING ? GOLD : (i == SR_ASK ? RGBA(140, 200, 255) : WHITE)));
         P.text(8, y, v[i], col, trackGarage ? 0.6f : 0.7f);
         if (sealed) P.textR(170, y + 1, "SEALED", i == setupSel && active ? INK : RGBA(255, 120, 60), 0.5f);
     }
@@ -594,7 +596,18 @@ void Game::screenSetupComputer(Panel& P, bool trackGarage) {
         snprintf(b, sizeof b, "Track: %s %d%%", gr, (int)(race.rubber * 100)); P.text(x, y, b, RGBA(140, 200, 255), 0.6f);
     }
     if (pf) P.textC(P.vw / 2, 194, "PARC FERME: the chassis settings are sealed", RGBA(255, 120, 60), 0.6f);
-    P.textC(P.vw / 2, 212, trackGarage ? "X drive out / flying lap / skip   L / R  tabs   /\\ walk   START pause" : "LEFT/RIGHT change   O back to the race settings", DIM, 0.58f);
+    if (trackGarage && engUi.open && engUi.sub[0]) {
+        // the setup engineer talking: her words (two lines if long), and the offer
+        P.fill(2, 192, P.vw - 4, 31, RGBA(10, 14, 22, 225));
+        P.text(8, 193, "SETUP ENGINEER", RGBA(255, 190, 60), 0.5f);
+        char l1[96], l2[96]; snprintf(l1, sizeof l1, "%s", engUi.sub); l2[0] = 0;
+        size_t n = strlen(l1);
+        if (n > 48) { size_t k = n / 2; while (k < n && l1[k] != ' ') k++; if (k < n) { l1[k] = 0; snprintf(l2, sizeof l2, "%s", l1 + k + 1); } }
+        P.text(8, 202, l1, WHITE, 0.56f);
+        if (l2[0]) P.text(8, 211, l2, WHITE, 0.56f);
+        if (engUi.pending()) P.textR(P.vw - 8, 193, "X apply   O ignore", GOLD, 0.52f);
+    } else
+    P.textC(P.vw / 2, 212, trackGarage ? (setupSel == SR_ASK ? "X ask the engineer   L / R  tabs   /\\ walk   O pause" : "X drive out / flying lap / skip   L / R  tabs   /\\ walk   O pause") : "LEFT/RIGHT change   O back to the race settings", DIM, 0.58f);
 }
 
 
@@ -777,6 +790,8 @@ int Game::updateSetup(int dx, int dy, bool ok, bool back, bool trackGarage) {
     CarSetup& su = set.setup;
     Chassis& ch = race.playerChassis;
     bool pf = parcFerme();
+    // the setup engineer (practice / qualifying): X asks; her suggestion waits for X apply / O ignore (Game::update)
+    if (ok && trackGarage && setupSel == SR_ASK && !engUi.pending()) { engUi.ask(su, su.tyre, pf); return 0; }
     if (dx) {
         auto step = [&](int& v, int d, int lo, int hi) { v += d; if (v < lo) v = lo; if (v > hi) v = hi; };
         switch (setupSel) {
