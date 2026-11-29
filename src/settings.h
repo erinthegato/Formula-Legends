@@ -48,6 +48,7 @@ struct Config {
     // race cameras: turn the view toward the coming corner's apex; the cockpit's high-speed rumble;
     // the right stick: 0 looks round (all cameras), 1 analogue throttle (up) and brake (down)
     bool lookApex = true, rumble = true; int rstick = 1;      // (Formula Legends: right stick = throttle / brake by default)
+    bool proximity = true;     // the HUD's spotter: cars alongside and close behind
     // practice / qualifying / time trial session length, minutes: 30 (the minimum) .. 60, in steps of 10 (race settings)
     int sessionMin = 30;
     int pitCam = 0;          // pit stops and the garage: 0 cinematic camera, 1 your own camera        // seconds idle on the main menu before the highlights start (5..30)

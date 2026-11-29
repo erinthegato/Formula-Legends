@@ -1273,7 +1273,7 @@ void Game::screenOptions(Panel& P) {
     header(P, "SETTINGS");
     static const char* PRESET[5] = {"Quality", "Balanced", "Performance", "Custom", "Potato"};
     static const char* DISTN[3] = {"Far", "Medium", "Near"};
-    char v[25][56];
+    char v[27][56];
     auto vol = [](char* o, const char* name, int x) {
         char bar[12]; for (int i = 0; i < 10; i++) bar[i] = i < x ? '|' : '.'; bar[10] = 0;
         snprintf(o, 56, "%-9s < %s >  %d", name, bar, x);
@@ -1289,8 +1289,8 @@ void Game::screenOptions(Panel& P) {
     snprintf(v[12], 56, "Auto quality:  < %s >", cfg.autoQuality ? (autoLevel ? "On (lowered)" : "On") : "Off");
     if (cfg.attractOn) snprintf(v[13], 56, "Attract screen:  < On, after %d s >", cfg.attract);
     else snprintf(v[13], 56, "Attract screen:  < Off >");
-    if (cfg.trackMusic) snprintf(v[24], 56, "Trackside music:  < On, %d >", cfg.trackMusic);
-    else snprintf(v[24], 56, "Trackside music:  < Off >");
+    if (cfg.trackMusic) snprintf(v[26], 56, "Trackside music:  < On, %d >", cfg.trackMusic);
+    else snprintf(v[26], 56, "Trackside music:  < Off >");
     snprintf(v[14], 56, "Pit stop camera:  < %s >", cfg.pitCam ? "Your camera" : "Cinematic");
     snprintf(v[15], 56, "Controls...");   // (not a row now: a category)
     snprintf(v[16], 56, "Back");
@@ -1304,10 +1304,11 @@ void Game::screenOptions(Panel& P) {
     snprintf(v[22], 56, "Look to apex:  < %s >", cfg.lookApex ? "On" : "Off");
     snprintf(v[23], 56, "Cockpit rumble:  < %s >", cfg.rumble ? "On" : "Off");
     snprintf(v[24], 56, "Right stick:  < %s >", cfg.rstick ? "Throttle / brake" : "Look round");
+    snprintf(v[25], 56, "Proximity indicator:  < %s >", cfg.proximity ? "On" : "Off");
     if (optCat < 0) {
         // the categories
         static const char* SUB[OPT_CATS] = {"Volumes, trackside music, the engineer on a bad day",
-            "Optimisation, frame rate, draw distance, scenery, effects", "Menus, cameras, look to apex, rumble, HUD, mirror",
+            "Optimisation, frame rate, draw distance, scenery, effects", "Menus, cameras, look to apex, rumble, HUD, spotter, mirror",
             "Buttons, steering help, tilt steering", "Temperatures, slipstream, damage, mechanical problems", ""};
         for (int i = 0; i < OPT_CATS; i++) {
             float y = 46 + i * 33;

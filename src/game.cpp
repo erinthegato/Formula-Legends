@@ -1393,6 +1393,7 @@ void Game::updateOptions(const Pad& p, int dx, int dy, bool ok, bool back) {
     if ((dx || ok) && id == 22) { cfg.lookApex = !cfg.lookApex; cfg.save(); return; }
     if ((dx || ok) && id == 23) { cfg.rumble = !cfg.rumble; cfg.save(); return; }
     if ((dx || ok) && id == 24) { cfg.rstick ^= 1; cfg.save(); return; }
+    if ((dx || ok) && id == 25) { cfg.proximity = !cfg.proximity; cfg.save(); return; }
     if (dx) {
         auto step = [&](int& v, int lo, int hi) { v += dx; if (v < lo) v = lo; if (v > hi) v = hi; };
         bool custom = false;
@@ -1415,7 +1416,7 @@ void Game::updateOptions(const Pad& p, int dx, int dy, bool ok, bool back) {
             case 11: cfg.showFps = !cfg.showFps; break;
             case 12: cfg.autoQuality = !cfg.autoQuality; if (!cfg.autoQuality) autoLevel = 0; break;
             case 14: cfg.pitCam ^= 1; break;
-            case 24: step(cfg.trackMusic, 0, 10); break;     // Off, then the PA's level 1..10
+            case 26: step(cfg.trackMusic, 0, 10); break;     // Off, then the PA's level 1..10
             case 20: cfg.swearing = !cfg.swearing; break;
             case 13:                                       // Off, then on after 5 .. 30 s
                 if (!cfg.attractOn) { if (dx > 0) { cfg.attractOn = true; cfg.attract = 5; } }
@@ -1433,9 +1434,9 @@ void Game::updateOptions(const Pad& p, int dx, int dy, bool ok, bool back) {
 
 int Game::optRows(int* ids) const {
     int n = 0;
-    if (optCat == OC_SOUND) { for (int i = 0; i <= 4; i++) ids[n++] = i; ids[n++] = 24; ids[n++] = 20; }
+    if (optCat == OC_SOUND) { for (int i = 0; i <= 4; i++) ids[n++] = i; ids[n++] = 26; ids[n++] = 20; }
     if (optCat == OC_DISPLAY) for (int i = 5; i <= 12; i++) ids[n++] = i;
-    if (optCat == OC_CAMERA) { ids[n++] = 13; ids[n++] = 14; ids[n++] = 22; ids[n++] = 23; ids[n++] = 24; ids[n++] = 21; ids[n++] = 17; ids[n++] = 18; if (input::hasTouch()) ids[n++] = 19; }
+    if (optCat == OC_CAMERA) { ids[n++] = 13; ids[n++] = 14; ids[n++] = 22; ids[n++] = 23; ids[n++] = 24; ids[n++] = 21; ids[n++] = 25; ids[n++] = 17; ids[n++] = 18; if (input::hasTouch()) ids[n++] = 19; }
     ids[n++] = 16;   // Back
     return n;
 }
