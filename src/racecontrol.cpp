@@ -13,7 +13,10 @@ const char* MAP_NAME[MAP_COUNT] = {"Safety car", "Normal", "Attack"};
 const char* RADIO_FILE[RADIO_COUNT] = {"bestlap", "box", "box_ack", "contact", "damage", "drivethrough", "finish",
     "formation", "fuel", "giveback", "go", "green", "lastlap", "lemans", "limits", "overtake", "penalty", "sc", "sc_in", "tyres",
     "engine", "gearbox", "turbo", "suspension", "puncture", "wheel", "leak", "throttle", "brakes", "steering", "overheat",
-    "finish_bad", "finish_bad_swear", "retired", "retired_swear"};
+    "res_awful", "res_tough", "res_dnf", "res_points", "res_notwanted", "res_last",
+    "ret_sister", "ret_leader", "ret_hyper_wall", "ret_gt3_stopped", "ret_ahead", "ret_ahead_engine", "ret_big", "ret_another",
+    "rain_soon", "rain_wets", "drying", "radar_rain", "radar_dry", "tyres_warm", "tyres_cold", "tyres_hot",
+    "fcy", "slowzone", "hyper_behind", "blue_leaders", "night", "sunrise", "tired", "driver_limit", "hour_left", "ten_left"};
 const char* SFX_FILE[SFX_COUNT] = {"pit_airjack_up", "pit_jack_drop", "pit_refuel", "pit_wheelgun", "podium_champagne",
     "podium_crowd", "thunder_close", "thunder_mid", "thunder_far1", "thunder_far2"};
 
@@ -44,6 +47,56 @@ float Race::sunLevel() const {
     if (h > 5.75f && h < 7.0f) return 1 - (h - 5.75f) / 1.25f;
     if (h > 18.25f && h < 19.25f) return (h - 18.25f) / 1.0f;
     return 1;
+}
+
+void Race::rollNextRain() {
+    if (set.weather != WX_SIMULATED) { nextRain = rainTarget; nextChance = 1; return; }
+    float r = rnd();
+    nextRain = r < 0.62f ? 0 : (r < 0.88f ? 0.2f + rnd() * 0.35f : 0.6f + rnd() * 0.4f);
+    nextChance = 0.6f + rnd() * 0.35f;       // how sure the forecast is
+}
+
+static const char* rainWord(float r) { return r < 0.05f ? "Dry" : (r < 0.35f ? "Light rain" : (r < 0.65f ? "Rain" : "Heavy rain")); }
+
+void Race::forecast(char now[48], char next[48], char tyres[48]) const {
+    const char* tw = wet < 0.1f ? "dry" : (wet < 0.4f ? "damp" : (wet < 0.7f ? "wet" : "soaked"));
+    snprintf(now, 48, "Now: %s, track %s", rainWord(rain), tw);
+    if (set.weather == WX_DRY) snprintf(next, 48, "Dry all day");
+    else if (set.weather == WX_WET) snprintf(next, 48, "Rain all day");
+    else if (set.weather == WX_STORM) snprintf(next, 48, "Storms, torrential at times");
+    else {
+        // when: the rain clock runs at the race clock (up to 8x); shown as the time of day it lands
+        float raceSec = rainTimer * timeScale / fminf(fmaxf(timeScale, 1.0f), 8.0f);
+        float at = fmodf(clockHour() + raceSec / 3600.0f, 24.0f);
+        int pct = (int)(nextChance * 100 + 0.5f);
+        bool same = (nextRain < 0.05f) == (rainTarget < 0.05f) && fabsf(nextRain - rainTarget) < 0.2f;
+        if (same) snprintf(next, 48, "%s until %02d:%02d+ (%d%%)", rainWord(rainTarget), (int)at, (int)(at * 60) % 60, pct);
+        else snprintf(next, 48, "%02d:%02d  %s (%d%%)", (int)at, (int)(at * 60) % 60, rainWord(nextRain), pct);
+    }
+    float soon = set.weather == WX_SIMULATED ? fmaxf(wet, nextRain * 0.9f) : wet;
+    static const char* TN[TY_COUNT] = {"slicks", "slicks", "slicks", "inters", "wets"};
+    snprintf(tyres, 48, "Tyres now: %s, later: %s", TN[bestTyreFor(wet)], TN[bestTyreFor(soon)]);
+}
+
+void Race::forecastSlots(WxSlot* out, int n, float stepMin) const {
+    float changeAt = rainTimer * timeScale / fminf(fmaxf(timeScale, 1.0f), 8.0f);   // race seconds to the next change
+    for (int k = 0; k < n; k++) {
+        float t = k * stepMin * 60.0f;
+        WxSlot& w = out[k];
+        w.hour = fmodf(clockHour() + t / 3600.0f, 24.0f);
+        if (set.weather != WX_SIMULATED) {
+            w.rain = set.weather == WX_DRY ? 0 : (k == 0 ? rain : rainTarget);
+            w.chance = set.weather == WX_DRY ? 0 : 100; w.storm = set.weather == WX_STORM;
+            continue;
+        }
+        bool before = t < changeAt;
+        w.rain = k == 0 ? rain : (before ? rainTarget : nextRain);
+        bool wetNow = w.rain >= 0.05f;
+        // how sure: the near slots are certain; past the change it is the forecast's own confidence
+        float sure = k == 0 ? 1.0f : (before ? 0.9f : nextChance);
+        w.chance = (int)((wetNow ? sure : 1 - sure) * 100 + 0.5f);
+        w.storm = w.rain > 0.75f;
+    }
 }
 
 float Race::raceLeft() const {
@@ -141,6 +194,64 @@ void Race::message(const char* text, u32 color, int radio) {
     if (radio >= 0) radioPending = radio;
 }
 
+// ------------------------------------------------------------------ the engineer's commentary
+// Things he says by himself, once each: the radar early in the race, the tyres coming up to temperature
+// after a stop (or cooking), night falling and the sun coming up, one hour and ten minutes to go.
+void Race::engineer(float dt) {
+    Car& me = player();
+    if (formation || countdown > 0 || me.finished || me.rel.retired || set.timeTrial) return;
+    float raceT = time - greenTime;
+    // the radar, 40 s in: rain on the way, or a dry race
+    if (!rs.radar && raceT > 40 && set.weather != WX_STORM) {
+        rs.radar = true;
+        bool wetLater = set.weather == WX_WET || (set.weather == WX_SIMULATED && (nextRain > 0.05f || rainTarget > 0.05f));
+        if (rain < 0.05f && radioPending < 0) radioPending = wetLater ? RADIO_RADAR_RAIN : RADIO_RADAR_DRY;
+    }
+    // tyres: cold out of the pits, then up to temperature; too hot for a while
+    if (real.on(real.tyres) && me.tyre <= TY_HARD) {
+        float T = me.tyreTemp();
+        if (me.pit == PIT_OUT && T < 70 && rs.tyres == 0) { rs.tyres = 1; if (radioPending < 0) radioPending = RADIO_TYRES_COLD; }
+        if (me.pit == PIT_NONE && rs.tyres == 1 && T >= 80) { rs.tyres = 2; if (radioPending < 0) radioPending = RADIO_TYRES_WARM; }
+        if (me.pit == PIT_STOP) rs.tyres = 0;
+        rs.hotT = T > 108 && me.pit == PIT_NONE ? rs.hotT + dt : 0;
+        rs.hotCool -= dt;
+        if (rs.hotT > 6 && rs.hotCool <= 0) { rs.hotCool = 90; message("Tyres overheating - look after them", RGBA(255, 150, 60), RADIO_TYRES_HOT); }
+    }
+    // night and day (the sun, not the floodlights)
+    float sun = sunLevel();
+    if (rs.sun >= 0 && raceT > 30) {
+        if (rs.sun < 0.5f && sun >= 0.5f) message("Night is falling", RGBA(140, 160, 255), RADIO_NIGHT);
+        if (rs.sun > 0.5f && sun <= 0.5f) message("The sun is coming up", RGBA(255, 210, 120), RADIO_SUNRISE);
+    }
+    rs.sun = sun;
+    // the clock (race time, so a 6 h race in 30 min still says "one hour to go" at 5 h)
+    float left = raceLeft();
+    if (left >= 0) {
+        float raceLeftS = left * timeScale, length = set.raceMin * 60.0f * timeScale;
+        if (rs.clock < 1 && length > 3 * 3600 && raceLeftS < 3600) { rs.clock = 1; message("One hour to go", RGBA(255, 255, 255), RADIO_HOUR_LEFT); }
+        if (rs.clock < 2 && length > 1800 && raceLeftS < 600) { rs.clock = 2; message("Ten minutes to go", RGBA(255, 255, 255), RADIO_TEN_LEFT); }
+    }
+}
+
+// another car is out of the race: the engineer tells the player if it matters to us
+void Race::retireCall(const Car& c) {
+    const Car& me = player();
+    if (c.player || session != SES_RACE || me.finished || me.rel.retired || time - rs.retireT < 45) return;
+    int r = -1;
+    bool sameCls = c.def->cls == me.def->cls;
+    int myPos = classPosition(me), itsPos = classPosition(c);
+    bool wreck = c.rel.cause < 0 || c.damage() > 0.6f;
+    if (c.def == me.def) r = RADIO_RET_SISTER;      // our team-mate
+    else if (sameCls && itsPos == 1 && myPos > 1) r = RADIO_RET_LEADER;
+    else if (sameCls && itsPos < myPos && myPos - itsPos <= 2) r = c.rel.cause == MF_ENGINE || c.rel.cause == MF_LEAK ? RADIO_RET_AHEAD_ENGINE : RADIO_RET_AHEAD;
+    else if (wreck) r = c.def->cls == CLASS_HYPER && fabsf(lapGap(me.s, c.s)) < 2000 ? RADIO_RET_HYPER_WALL : RADIO_RET_BIG;
+    else if (c.def->cls == CLASS_GT3 && !sameCls && fabsf(lapGap(me.s, c.s)) < 2000) r = RADIO_RET_GT3_STOPPED;
+    else if (sameCls) r = RADIO_RET_ANOTHER;
+    if (r < 0) return;
+    rs.retireT = time;
+    if (radioPending < 0) radioPending = r;
+}
+
 // ------------------------------------------------------------------ pit lane layout
 void Race::setupPit() {
     // the pit lane runs down the left of the main straight: in 290 m before the line, out 190 m after
@@ -224,7 +335,8 @@ void Race::blueFlags(float dt) {
         const Car& c = cars[by];
         if (o.player && was <= 0 && o.blueMsgT <= 0) {
             o.blueMsgT = 25;
-            message(c.def->cls != o.def->cls ? "Blue flag: Hypercar behind, let it by" : "Blue flag: the leaders are lapping you", RGBA(80, 150, 255));
+            message(c.def->cls != o.def->cls ? "Blue flag: Hypercar behind, let it by" : "Blue flag: the leaders are lapping you", RGBA(80, 150, 255),
+                    c.def->cls != o.def->cls ? RADIO_HYPER_BEHIND : RADIO_BLUE_LEADERS);
         }
         // the player holding a faster car up: close behind and not getting by
         if (o.player && o.human && bg < 25 && c.v < o.v + 2) {
@@ -448,10 +560,11 @@ void Race::weather(float dt) {
     if (set.weather == WX_SIMULATED) {
         rainTimer -= dt * fminf(timeScale, 8.0f);
         if (rainTimer <= 0) {
-            float r = rnd();
-            rainTarget = r < 0.62f ? 0 : (r < 0.88f ? 0.2f + rnd() * 0.35f : 0.6f + rnd() * 0.4f);
+            // the change the forecast promised -- or, now and then, not quite (forecasts are wrong too)
+            rainTarget = rnd() < nextChance ? nextRain : (nextRain > 0 ? 0 : 0.2f + rnd() * 0.3f);
             rainTimer = 900 + rnd() * 2700;      // race seconds
-            if (rainTarget > 0 && rain < 0.05f && session == SES_RACE) message("Rain expected in a few minutes", RGBA(140, 190, 255));
+            rollNextRain();
+            if (rainTarget > 0 && rain < 0.05f && session == SES_RACE) message("Rain expected in a few minutes", RGBA(140, 190, 255), RADIO_RAIN_SOON);
         }
         storm = rainTarget > 0.75f;
     } else if (set.weather == WX_DRY) rainTarget = 0;
@@ -572,9 +685,10 @@ void Race::addSlowZone(float s, float seconds) {
     const Car& me = player();
     float ahead = track.wrap(from - me.s);
     char t[64];
-    if (ahead < track.length * 0.5f) snprintf(t, sizeof t, "SLOW ZONE %d m ahead - 80 km/h", ((int)ahead / 100) * 100 + 100);
+    bool near = ahead < track.length * 0.5f;
+    if (near) snprintf(t, sizeof t, "SLOW ZONE %d m ahead - 80 km/h", ((int)ahead / 100) * 100 + 100);
     else snprintf(t, sizeof t, "SLOW ZONE on track - 80 km/h");
-    message(t, RGBA(255, 215, 40));
+    message(t, RGBA(255, 215, 40), near && !me.finished && !me.rel.retired ? RADIO_SLOWZONE : -1);
 }
 
 // ------------------------------------------------------------------ race control
@@ -629,6 +743,7 @@ void Race::raceControl(float dt) {
         }
     }
     if (rain > 0.85f) deploySC(*this, true);
+    engineer(dt);
     if (sc.state == 1 && sc.rain) sc.lapsLeft = rain > 0.7f ? 1 : sc.lapsLeft;
 }
 
@@ -709,8 +824,8 @@ void Race::strategy(Car& c) {
         // the engineer tells the player (they choose to come in with Select)
         if (c.driveThrough) return;
         if (fuelLow) message("Fuel is low - box this lap", RGBA(255, 200, 60), RADIO_FUEL);
-        else if (wrongTyre) message(want == TY_MEDIUM ? "Track is drying - slicks now" : "It's raining - box for wet tyres", RGBA(140, 190, 255), RADIO_TYRES);
-        else if (worn) message("Tyres are finished - box this lap", RGBA(255, 200, 60), RADIO_BOX);
+        else if (wrongTyre) message(want == TY_MEDIUM ? "Track is drying - slicks now" : "It's raining - box for wet tyres", RGBA(140, 190, 255), want == TY_MEDIUM ? RADIO_DRYING : RADIO_RAIN_WETS);
+        else if (worn) message("Tyres are finished - box this lap", RGBA(255, 200, 60), RADIO_TYRES);
         else if (broken) message("Damage - box for repairs", RGBA(255, 120, 60), RADIO_DAMAGE);
         else if (driverDue && !lastLaps) message("Driving time limit - box this lap for a driver change", RGBA(255, 200, 60), RADIO_BOX);
         return;
