@@ -633,6 +633,12 @@ void Game::updateWalkPit(float dt, const Pad& p, bool onFoot) {
     // a desk in use: its menu has the pad (up / down rows, left / right values), O back on foot
     if (walkFocus >= 0) {
         if (walkFocus == WST_SETUP) {
+            // the computer's "Ask the engineer" row: her offer takes X / O while it stands
+            if (engUi.pending()) {
+                if (ok) { if (engUi.accept(set.setup) && !ttMode) setups.put(set.track, CARS[set.car].era, set.setup, race.playerChassis); }
+                else if (back) engUi.dismiss();
+                return;
+            }
             int keep = setupTab; setupTab = 0;
             int act = updateSetup(dx, dy, ok, false, true);
             setupTab = keep;
@@ -643,6 +649,14 @@ void Game::updateWalkPit(float dt, const Pad& p, bool onFoot) {
             int tabs = dx + (pressed(p, &Pad::r) ? 1 : 0) - (pressed(p, &Pad::l) ? 1 : 0);
             if (tabs) sessionTab = sessionTab == 1 ? 2 : 1;
             if (sessionTab == 2 && pressed(p, &Pad::square)) timingOverall = !timingOverall;
+        } else if (walkFocus == WST_SETUPENG) {
+            if (engUi.pending()) {
+                if (ok) { if (engUi.accept(set.setup) && !ttMode) setups.put(set.track, CARS[set.car].era, set.setup, race.playerChassis); }
+                else if (back) { engUi.dismiss(); }
+                return;
+            }
+            if (!engUi.open || back) walkFocus = -1;
+            return;
         } else if (walkFocus == WST_PLANS) {
             updatePlans(dx, dy, ok, back);
             if (screen == SCR_WALK && planDone) { planDone = false; walkFocus = -1; }
