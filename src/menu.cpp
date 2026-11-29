@@ -238,6 +238,35 @@ int menuStands(V3* pos, V3* facing, int max) {
 }
 
 // ------------------------------------------------------------------ drawing the garage and its screens
+// [walk] a desk monitor in our garage at the track (walk.cpp): the setup computer, the session screen
+// (weather / timing), the pit plans' title; `live`: the whole screen, else just its title (far off)
+void Game::drawGarageDesk(int which, const V3& pos, const V3& facing, const V3& eye, bool live) {
+    Panel p; p.R = &R; p.vw = 236; p.vh = 258; p.k = 0.0038f;
+    V3 pr = norm(cross(Z, facing));
+    p.m = M4::basis(pr, Z, facing, pos);
+    p.fill(0, 0, p.vw, p.vh, RGBA(8, 11, 18));
+    static const char* TITLE[3] = {"CAR SETUP", "SESSION", "PIT PLANS"};
+    if (!live || which == 2) {
+        p.textC(p.vw / 2, p.vh / 2 - 20, TITLE[which], WHITE, 1.3f);
+        if (which == 2) {
+            char b[48];
+            for (int i = 0; i < PLANS; i++) {
+                const PitPlan& q = pitPlans[i];
+                if (pitPlanSet[i]) snprintf(b, sizeof b, "%d  %s  %.0f%%%s", i + 1, q.tyres ? TYRE_NAME[q.tyre] : "no tyres", q.fuel * 100, q.swapDriver ? "  swap" : "");
+                else snprintf(b, sizeof b, "%d  (empty)", i + 1);
+                p.text(30, p.vh / 2 + 10 + i * 18, b, DIM, 0.72f);
+            }
+        }
+    } else {
+        int keep = setupTab;
+        setupTab = which == 0 ? 0 : sessionTab;
+        screenSetupComputer(p, true);
+        setupTab = keep;
+    }
+    gfx::setDepthTest(true);
+    p.flush(eye);
+}
+
 static void header(Panel& P, const char* title) {
     P.fill(0, 0, P.vw, 34, RGBA(0, 0, 0, 150));
     P.fill(0, 34, P.vw, 2, ACC);
@@ -286,6 +315,7 @@ void Game::drawMenus(float dt) {
     // [walk] the main menu on foot: the walker's own camera (the menu camera glides on from it after)
     bool walking = screen == SCR_TITLE && walkMenus && !walkList;
     if (walking) { walkMenuCamera(eye, fwd, menuFov); menuEye = eye; menuTarget = eye + fwd * 3.0f; }
+    if (walking) boxCar.pos.z = 0.30f;      // [walk] the car up on its stands in the main menu garage
 
     gfx::beginFrame(RGBA(126, 172, 228));
     M4 proj = M4::perspective(menuFov, (float)SCREEN_W / SCREEN_H, 0.3f, 140.0f), view = M4::lookDir(V3(0, 0, 0), fwd, Z);
@@ -607,7 +637,9 @@ void Game::screenSetupComputer(Panel& P, bool trackGarage) {
         if (l2[0]) P.text(8, 211, l2, WHITE, 0.56f);
         if (engUi.pending()) P.textR(P.vw - 8, 193, "X apply   O ignore", GOLD, 0.52f);
     } else
-    P.textC(P.vw / 2, 212, trackGarage ? (setupSel == SR_ASK ? "X ask the engineer   L / R  tabs   /\\ walk   O pause" : "X drive out / flying lap / skip   L / R  tabs   /\\ walk   O pause") : "LEFT/RIGHT change   O back to the race settings", DIM, 0.58f);
+    P.textC(P.vw / 2, 212, trackGarage ? (walkMenus ? (setupSel == SR_ASK ? "X ask the engineer   L / R  tabs   O back" : "UP/DOWN  row   LEFT/RIGHT  change   X  select   O  back")
+                                       : (setupSel == SR_ASK ? "X ask the engineer   L / R  tabs   /\\ walk   O pause" : "X drive out / flying lap / skip   L / R  tabs   /\\ walk   O pause"))
+                         : "LEFT/RIGHT change   O back to the race settings", DIM, 0.58f);
 }
 
 
