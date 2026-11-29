@@ -297,7 +297,7 @@ void Race::retireCall(const Car& c) {
     if (c.def == me.def) r = RADIO_RET_SISTER;      // our team-mate
     else if (sameCls && itsPos == 1 && myPos > 1) r = RADIO_RET_LEADER;
     else if (sameCls && itsPos < myPos && myPos - itsPos <= 2) r = c.rel.cause == MF_ENGINE || c.rel.cause == MF_LEAK ? RADIO_RET_AHEAD_ENGINE : RADIO_RET_AHEAD;
-    else if (wreck) r = c.def->cls == CLASS_HYPER && fabsf(lapGap(me.s, c.s)) < 2000 ? RADIO_RET_HYPER_WALL : RADIO_RET_BIG;
+    else if (wreck) r = RADIO_RET_BIG;       // (Formula Legends: one class -- no "a Hypercar in the wall")
     else if (c.def->cls == CLASS_GT3 && !sameCls && fabsf(lapGap(me.s, c.s)) < 2000) r = RADIO_RET_GT3_STOPPED;
     else if (sameCls) r = RADIO_RET_ANOTHER;
     if (r < 0) return;
