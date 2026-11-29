@@ -126,6 +126,9 @@ jobs:
         env:
           ASAN_OPTIONS: detect_leaks=0
         run: ./fl_test_asan timetrial 3 2 3 shots 2>&1 | grep -E "^lap|reload"
+      - name: Strong steering help never spins (every era, abuse at Spa)
+        run: |
+          for car in 3 13 23 33; do ./fl_test nospin spa $car 2; done
       - name: Cars, replay, steering help
         env:
           ASAN_OPTIONS: detect_leaks=0
