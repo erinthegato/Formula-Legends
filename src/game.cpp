@@ -211,9 +211,16 @@ void Game::frame(float dt, const Pad& pad) {
         const char* want = "";
         static char f[32];
         if (screen == SCR_HQ) {
-            snprintf(f, sizeof f, "hq_%s.emu", ERA_SHORT[(hqSel % ERA_COUNT + ERA_COUNT) % ERA_COUNT]);
-            FILE* t = fopen((std::string("DATA/music/") + f).c_str(), "rb");
-            if (t) fclose(t); else snprintf(f, sizeof f, "hq_2025.emu");      // (a theme not made yet)
+            // (looked for once per era, not every frame: a file system call is slow on the Vita)
+            static int lastEra = -1; static char found[32];
+            int he = (hqSel % ERA_COUNT + ERA_COUNT) % ERA_COUNT;
+            if (he != lastEra) {
+                lastEra = he;
+                snprintf(found, sizeof found, "hq_%s.emu", ERA_SHORT[he]);
+                FILE* t = fopen((std::string("DATA/music/") + found).c_str(), "rb");
+                if (t) fclose(t); else snprintf(found, sizeof found, "hq_2025.emu");     // (a theme not made yet)
+            }
+            snprintf(f, sizeof f, "%s", found);
             want = f;
         }
         if (hqTheme != want) {
