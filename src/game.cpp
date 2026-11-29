@@ -2,6 +2,7 @@
 #include "setups.h"
 #include "game.h"
 #include "clip.h"
+#include "nav.h"
 #include <cstdio>
 #include <string>
 #include <cstring>
@@ -656,10 +657,12 @@ void Game::update(float dt, const Pad& p) {
     R.lookX = R.lookY = 0;                            // (the race sets them each frame while driving)
     if (screen != SCR_RACE) tiltCal = false;          // re-centre tilt steering whenever driving starts again
     noteT -= dt;
-    bool any = p.cross || p.circle || p.square || p.triangle || p.start || p.select || p.up || p.down || p.left || p.right || p.l || p.r;
+    bool any = p.cross || p.circle || p.square || p.triangle || p.start || p.select || p.up || p.down || p.left || p.right || p.l || p.r
+               || fabsf(p.stickX) > nav::STICK_ON || fabsf(p.stickY) > nav::STICK_ON;
     idle = any ? 0 : idle + dt;
-    int dy = (pressed(p, &Pad::down) ? 1 : 0) - (pressed(p, &Pad::up) ? 1 : 0);
-    int dx = (pressed(p, &Pad::right) ? 1 : 0) - (pressed(p, &Pad::left) ? 1 : 0);
+    // menus: the d-pad or the left stick, a step on the press, then repeating while held (nav.h)
+    int dx, dy;
+    navRep.update(p, dt, dx, dy);
     bool ok = pressed(p, &Pad::cross), back = pressed(p, &Pad::circle);
     switch (screen) {
     case SCR_INTRO:
