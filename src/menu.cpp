@@ -482,31 +482,52 @@ void Game::screenSetupComputer(Panel& P, bool trackGarage) {
     P.fill(0, 0, P.vw, 20, RGBA(0, 0, 0, 160));
     P.fill(0, 20, P.vw, 2, RGBA(80, 180, 255));
     snprintf(b, sizeof b, "DIAGNOSTICS - %s %s", CARS[set.car].make, CARS[set.car].model);
-    P.text(6, 2, b, WHITE, 0.8f);
-    char v[12][40];
-    snprintf(v[0], 40, "Rear wing  < %d >", su.wing);
-    snprintf(v[1], 40, "Springs  < %s >", SOFT3[su.susp]);
-    snprintf(v[2], 40, "Gearing  < %s >", GEAR3[su.gearing]);
-    snprintf(v[3], 40, "Brake front  < %d%% >", su.brakeF);
-    snprintf(v[4], 40, "Brake rear  < %d%% >", su.brakeR);
-    snprintf(v[5], 40, "Engine map  < %s >", MAP_NAME[su.map]);
-    snprintf(v[6], 40, "Tyres  < %s >", TYRE_NAME[su.tyre]);
-    snprintf(v[7], 40, "Fuel  < %d%% >", su.fuel);
-    snprintf(v[8], 40, trackGarage ? "DRIVE OUT" : "< Race settings");
-    snprintf(v[9], 40, "FLYING LAP");
-    snprintf(v[10], 40, "Time  < x%d >", (int)(raceLoaded ? race.timeAccel : 1));
-    snprintf(v[11], 40, raceLoaded && race.set.timeTrial ? "End time trial" : (raceLoaded && race.session == SES_PRACTICE ? "Skip to qualifying" : "Skip to the race"));
-    int rows = trackGarage ? 12 : 9;
+    if (trackGarage) {
+        // at the track: two tabs, SETUP and WEATHER, switched with L / R
+        static const char* TABS[3] = {"SETUP", "WEATHER", "TIMING"};
+        for (int k = 0; k < 3; k++) {
+            float tx = 6 + k * 74;
+            bool on = setupTab == k;
+            P.fill(tx, 2, 70, 16, on ? RGBA(80, 180, 255, 230) : RGBA(40, 46, 60, 200));
+            P.textC(tx + 35, 2, TABS[k], on ? INK : WHITE, 0.66f);
+        }
+        P.textR(P.vw - 6, 4, "L / R", DIM, 0.56f);
+        if (setupTab != 0) {
+            if (setupTab == 1) screenForecast(P); else screenTiming(P);
+            P.textC(P.vw / 2, 212, setupTab == 2 ? "L / R  tabs   SQUARE  class / overall   X drive out" : "L / R  tabs     X drive out     START pause", DIM, 0.58f);
+            return;
+        }
+    } else P.text(6, 2, b, WHITE, 0.8f);
+    static const char* RIDE3[3] = {"Low", "Medium", "High"};
+    static const char* DIFF3[3] = {"Open", "Medium", "Locked"};
+    Chassis& ch = race.playerChassis;
+    char v[SR_ROWS][40];
+    snprintf(v[SR_WING], 40, "Rear wing  < %d >", su.wing);
+    snprintf(v[SR_SPRINGS], 40, "Springs  < %s >", SOFT3[su.susp]);
+    snprintf(v[SR_RIDE], 40, "Ride height  < %s >", RIDE3[ch.ride]);
+    snprintf(v[SR_DIFF], 40, "Differential  < %s >", DIFF3[ch.diff]);
+    snprintf(v[SR_GEARING], 40, "Gearing  < %s >", GEAR3[su.gearing]);
+    snprintf(v[SR_BRAKEF], 40, "Brake front  < %d%% >", su.brakeF);
+    snprintf(v[SR_BRAKER], 40, "Brake rear  < %d%% >", su.brakeR);
+    snprintf(v[SR_PRESS], 40, "Tyre pressure  < %.2f bar >", PRESS_COLD0 + PRESS_STEP * ch.press);
+    snprintf(v[SR_MAP], 40, "Engine map  < %s >", MAP_NAME[su.map]);
+    snprintf(v[SR_TYRE], 40, "Tyres  < %s >", TYRE_NAME[su.tyre]);
+    snprintf(v[SR_FUEL], 40, "Fuel  < %d%% >", su.fuel);
+    snprintf(v[SR_DRIVE], 40, trackGarage ? "DRIVE OUT" : "< Race settings");
+    snprintf(v[SR_FLYING], 40, "FLYING LAP");
+    snprintf(v[SR_TIME], 40, "Time  < x%d >", (int)(raceLoaded ? race.timeAccel : 1));
+    snprintf(v[SR_SKIP], 40, raceLoaded && race.set.timeTrial ? "End time trial" : (raceLoaded && race.session == SES_PRACTICE ? "Skip to qualifying" : "Skip to the race"));
+    int rows = trackGarage ? SR_ROWS : SR_DRIVE + 1;
     bool active = setupPage || trackGarage;
-    float rowH = trackGarage ? 13.6f : 18;
+    float rowH = trackGarage ? 11.2f : 14;
     for (int i = 0; i < rows; i++) {
         float y = 25 + i * rowH;
-        bool sealed = pf && i < 3;
-        bool timeOff = i == 10 && raceLoaded && race.set.sessionMin <= 5;
+        bool sealed = pf && i < SR_BRAKEF;
+        bool timeOff = i == SR_TIME && raceLoaded && race.set.sessionMin <= 5;
         if (i == setupSel && active) P.fill(3, y - 2, 170, rowH - 1, sealed || timeOff ? RGBA(120, 120, 130, 230) : RGBA(80, 180, 255, 230));
-        u32 col = i == setupSel && active ? INK : (sealed || timeOff ? DIM : (i == 8 || i == 9 ? GOLD : WHITE));
-        P.text(8, y, v[i], col, trackGarage ? 0.68f : 0.74f);
-        if (sealed) P.textR(170, y + 1, "SEALED", i == setupSel && active ? INK : RGBA(255, 120, 60), 0.55f);
+        u32 col = i == setupSel && active ? INK : (sealed || timeOff ? DIM : (i == SR_DRIVE || i == SR_FLYING ? GOLD : WHITE));
+        P.text(8, y, v[i], col, trackGarage ? 0.6f : 0.7f);
+        if (sealed) P.textR(170, y + 1, "SEALED", i == setupSel && active ? INK : RGBA(255, 120, 60), 0.5f);
     }
     // read-outs on the right
     float x = 182, y = 28;
@@ -526,7 +547,16 @@ void Game::screenSetupComputer(Panel& P, bool trackGarage) {
     const char* bal = su.bias() < 0.6f ? "Rotates on the brakes" : (su.bias() > 0.68f ? "Stable on the brakes" : "Balanced");
     P.text(x, y, bal, RGBA(140, 200, 255), 0.6f); y += 13;
     const char* ride = su.susp == 0 ? "Soft: kerbs and rain" : (su.susp == 2 ? "Stiff: sharp, dry" : "Medium springs");
-    P.text(x, y, ride, RGBA(140, 200, 255), 0.6f); y += 16;
+    P.text(x, y, ride, RGBA(140, 200, 255), 0.6f); y += 13;
+    // what the row under the cursor does (the new chassis settings)
+    {
+        const char* tip = nullptr;
+        if (setupSel == SR_RIDE) tip = ch.ride == 0 ? "Low: downforce; bottoms on bumps" : (ch.ride == 2 ? "High: safe over kerbs; less grip" : "Medium ride height");
+        if (setupSel == SR_DIFF) tip = ch.diff == 0 ? "Open: turns in; less traction" : (ch.diff == 2 ? "Locked: traction; slides out" : "Medium differential");
+        if (setupSel == SR_PRESS) tip = ch.press < 2 ? "Low: warm, grippy; hot days wear" : (ch.press > 2 ? "High: cooler; less grip" : "Hot ~1.80 bar is best");
+        if (tip) { P.text(x, y, tip, GOLD, 0.56f); y += 12; }
+    }
+    y += 3;
     float trackKm = (raceLoaded ? race.track.length : (previewIdx == set.track && preview.n ? preview.length : 5000.0f)) / 1000.0f;
     static const float MAPF[MAP_COUNT] = {0.6f, 1.0f, 1.25f};
     float laps = su.fuel / 100.0f * (CARS[set.car].cls == CLASS_HYPER ? 180.0f : 190.0f) / (trackKm * MAPF[su.map]);
@@ -547,38 +577,222 @@ void Game::screenSetupComputer(Panel& P, bool trackGarage) {
         const char* gr = race.rubber < 0.25f ? "green" : (race.rubber < 0.55f ? "rubbering in" : "rubbered in");
         snprintf(b, sizeof b, "Track: %s %d%%", gr, (int)(race.rubber * 100)); P.text(x, y, b, RGBA(140, 200, 255), 0.6f);
     }
-    if (pf) P.textC(P.vw / 2, 194, "PARC FERME: wing, springs and gearing are sealed", RGBA(255, 120, 60), 0.6f);
-    P.textC(P.vw / 2, 212, trackGarage ? "X drive out / flying lap / skip   L R music   START pause" : "LEFT/RIGHT change   O back to the race settings", DIM, 0.58f);
+    if (pf) P.textC(P.vw / 2, 194, "PARC FERME: the chassis settings are sealed", RGBA(255, 120, 60), 0.6f);
+    P.textC(P.vw / 2, 212, trackGarage ? "X drive out / flying lap / skip   L / R  tabs   START pause" : "LEFT/RIGHT change   O back to the race settings", DIM, 0.58f);
+}
+
+
+// a weather icon (F1-game style), size s px at (x, y) top left: sun / moon, cloud, rain, storm
+static void wxIcon(Panel& P, float x, float y, float s, float rain, bool storm, bool night) {
+    float k = s / 24.0f;
+    auto R = [&](float a, float b, float w, float h, u32 c) { P.fill(x + a * k, y + b * k, w * k, h * k, c); };
+    bool cloudy = rain >= 0.05f;
+    if (!cloudy || rain < 0.35f) {
+        // the sun (or the moon at night), behind any cloud
+        if (night) { R(3, 1, 11, 11, RGBA(235, 235, 210)); R(8, 0, 8, 9, RGBA(10, 30, 60)); }
+        else {
+            u32 sun = RGBA(255, 205, 40);
+            R(4, 3, 10, 10, sun); R(8, 0, 2, 2, sun); R(8, 14, 2, 2, sun); R(1, 7, 2, 2, sun); R(15, 7, 2, 2, sun);
+        }
+    }
+    if (cloudy) {
+        u32 cl = rain > 0.65f || storm ? RGBA(110, 118, 132) : RGBA(205, 212, 222);
+        R(5, 7, 10, 7, cl); R(10, 4, 9, 10, cl); R(3, 10, 19, 6, cl);
+        int drops = rain < 0.35f ? 2 : (rain < 0.65f ? 3 : 4);
+        for (int d = 0; d < drops; d++) R(5 + d * 4.5f, 17 + (d & 1) * 2, 1.6f, 4, RGBA(80, 160, 255));
+        if (storm) { u32 b = RGBA(255, 220, 40); R(13, 15, 3, 3, b); R(11, 18, 3, 3, b); R(13, 20, 2, 3, b); }
+    } else if (!night) {
+        // a clear sky: nothing more
+    }
+}
+
+// the track condition: a strip of road, grey when dry, darker and shining when damp, blue puddles when wet
+static void trackIcon(Panel& P, float x, float y, float wet) {
+    P.fill(x, y, 24, 14, wet < 0.1f ? RGBA(120, 122, 128) : (wet < 0.4f ? RGBA(70, 74, 84) : RGBA(46, 52, 66)));
+    P.fill(x + 11, y + 2, 2, 4, RGBA(240, 240, 240)); P.fill(x + 11, y + 8, 2, 4, RGBA(240, 240, 240));
+    if (wet >= 0.1f) P.fill(x + 3, y + 4, 5, 2, RGBA(170, 190, 220, 200));
+    if (wet >= 0.4f) { P.fill(x + 15, y + 8, 6, 3, RGBA(70, 140, 240)); P.fill(x + 3, y + 9, 5, 2, RGBA(70, 140, 240)); }
+}
+
+
+// the weather screen beside the diagnostics computer (F1-game style): the forecast strip -- an icon, the
+// time and the chance of rain for now and the next hour of track time -- and the track's condition now
+void Game::screenForecast(Panel& P) {
+    if (!raceLoaded) return;
+    char tb[48];
+    float y = 30;
+    P.text(8, y, "FORECAST", RGBA(140, 200, 255), 0.62f);
+    y += 14;
+    // the strip: now and the next hour of track time, every 20 min -- an icon, the time, the chance of rain
+    Race::WxSlot ws[4];
+    race.forecastSlots(ws, 4, 20);
+    for (int k = 0; k < 4; k++) {
+        float sx = 8 + k * 72;
+        P.fill(sx, y, 66, 74, k == 0 ? RGBA(80, 180, 255, 70) : RGBA(255, 255, 255, 18));
+        bool night = ws[k].hour < 6.5f || ws[k].hour > 19.5f;
+        wxIcon(P, sx + 15, y + 6, 36, ws[k].rain, ws[k].storm, night);
+        if (k == 0) snprintf(tb, sizeof tb, "NOW"); else snprintf(tb, sizeof tb, "%02d:%02d", (int)ws[k].hour, (int)(ws[k].hour * 60) % 60);
+        P.textC(sx + 33, y + 46, tb, k == 0 ? WHITE : DIM, 0.6f);
+        snprintf(tb, sizeof tb, "%d%%", ws[k].chance);
+        P.textC(sx + 33, y + 59, tb, ws[k].chance >= 50 ? RGBA(90, 170, 255) : RGBA(170, 180, 195), 0.58f);
+    }
+    y += 84;
+    // the track as it is now
+    P.text(8, y, "TRACK NOW", RGBA(140, 200, 255), 0.62f);
+    y += 14;
+    trackIcon(P, 8, y, race.wet);
+    const char* tw = race.wet < 0.1f ? "DRY" : (race.wet < 0.4f ? "DAMP" : (race.wet < 0.7f ? "WET" : "SOAKED"));
+    snprintf(tb, sizeof tb, "%s   %d%% water", tw, (int)(race.wet * 100 + 0.5f));
+    P.text(40, y - 1, tb, WHITE, 0.62f);
+    P.fill(40, y + 11, 150, 3, RGBA(40, 44, 54)); P.fill(40, y + 11, 150 * clampf(race.wet, 0, 1), 3, RGBA(70, 140, 240));
+    snprintf(tb, sizeof tb, "Air %d C  Track %d C", (int)(race.airTemp() + 0.5f), (int)(race.trackTemp() + 0.5f));
+    P.text(200, y - 1, tb, DIM, 0.52f);
+    y += 22;
+    char n1[48], n2[48], n3[48];
+    race.forecast(n1, n2, n3);
+    P.text(8, y, n2, GOLD, 0.6f); y += 13;
+    static const char* TN[TY_COUNT] = {"slicks", "slicks", "slicks", "inters", "wets"};
+    int tNow = race.bestTyreFor(race.wet), tLater = race.bestTyreFor(fmaxf(race.wet * 0.5f, ws[3].rain * 0.9f));
+    snprintf(tb, sizeof tb, "Tyres: %s now, %s in an hour", TN[tNow], TN[tLater]);
+    P.text(8, y, tb, WHITE, 0.58f); y += 13;
+    if (race.session != SES_RACE) P.text(8, y, "Inters and wets: the Tyres row on the SETUP tab", RGBA(140, 200, 255), 0.52f);
+}
+
+// the LIVE TIMING tab: the circuit with every car on it (Hypercars red, LMGT3s orange, you gold, in the
+// pits grey) and the session's timing, class by class, best laps and the gaps to the class leader
+void Game::screenTiming(Panel& P) {
+    if (!raceLoaded) return;
+    const Track& T = race.track;
+    // the map, fitted into a 120 x 150 box (y up on the panel = north)
+    float x0 = 6, y0 = 26, bw = 120, bh = 150;
+    P.fill(x0, y0, bw, bh, RGBA(255, 255, 255, 14));
+    float mnx = 1e9f, mxx = -1e9f, mny = 1e9f, mxy = -1e9f;
+    for (int i = 0; i < T.n; i += 8) { const V3& p = T.pts[i].p; mnx = fminf(mnx, p.x); mxx = fmaxf(mxx, p.x); mny = fminf(mny, p.y); mxy = fmaxf(mxy, p.y); }
+    float sc = fminf((bw - 12) / fmaxf(mxx - mnx, 1.0f), (bh - 12) / fmaxf(mxy - mny, 1.0f));
+    float ox = x0 + bw * 0.5f - (mnx + mxx) * 0.5f * sc, oy = y0 + bh * 0.5f + (mny + mxy) * 0.5f * sc;
+    auto mx = [&](const V3& p) { return ox + p.x * sc; };
+    auto my = [&](const V3& p) { return oy - p.y * sc; };
+    int stepPts = T.n / 160 + 1;
+    for (int i = 0; i < T.n; i += stepPts) P.fill(mx(T.pts[i].p) - 1, my(T.pts[i].p) - 1, 2, 2, RGBA(200, 205, 215));
+    { const V3& s0 = T.pts[0].p; P.fill(mx(s0) - 2, my(s0) - 2, 4, 4, RGBA(255, 255, 255)); }   // the line
+    for (int pass = 0; pass < 2; pass++)
+        for (const Car& c : race.cars) {
+            if (c.player != (pass == 1)) continue;                     // you on top
+            V3 p = T.pts[T.index(c.s)].p;
+            u32 col = c.player ? RGBA(255, 210, 40) : (c.pit != PIT_NONE ? RGBA(120, 120, 130) : (c.def->cls == CLASS_HYPER ? RGBA(235, 50, 45) : RGBA(255, 150, 30)));
+            float r = c.player ? 3.0f : 2.0f;
+            P.fill(mx(p) - r, my(p) - r, r * 2, r * 2, col);
+        }
+    char b[48], t2[16];
+    // the timing, overall: the whole multi-class field in one order (best laps in practice and
+    // qualifying, race order in the race), each row tagged with its class colour
+    if (timingOverall) {
+        std::vector<const Car*> ord;
+        if (race.session == SES_RACE) { ord.resize(race.cars.size()); for (const Car& c : race.cars) ord[c.position - 1] = &c; }
+        else for (int num : race.qualifyingOrder()) for (const Car& o : race.cars) if (o.number == num) ord.push_back(&o);
+        float tx = 132, ty = 26;
+        P.fill(tx, ty, 160, 10, RGBA(60, 66, 80, 220));
+        P.text(tx + 3, ty - 1, "OVERALL", WHITE, 0.5f);
+        P.textR(tx + 158, ty - 1, "SQUARE: BY CLASS", DIM, 0.42f);
+        int me = 0; for (int k = 0; k < (int)ord.size(); k++) if (ord[k]->player) me = k;
+        int first = me > 12 ? me - 12 : 0;          // the top of the order, or the rows up to you
+        float lead = ord.empty() ? 0 : ord[0]->bestLap;
+        for (int k = first, row = 1; k < (int)ord.size() && row < 16; k++, row++) {
+            const Car* c = ord[k];
+            float yy = ty + row * 11;
+            if (c->player) P.fill(tx, yy, 160, 10, RGBA(255, 210, 40, 70));
+            u32 col = c->player ? RGBA(255, 220, 90) : WHITE;
+            snprintf(b, sizeof b, "%d", k + 1); P.textR(tx + 12, yy - 1, b, DIM, 0.5f);
+            P.fill(tx + 15, yy + 1, 3, 8, c->def->cls == CLASS_HYPER ? RGBA(235, 50, 45) : RGBA(255, 150, 30));   // the class colour
+            snprintf(b, sizeof b, "#%d %s", c->number, c->def->make); P.text(tx + 21, yy - 1, b, col, 0.5f);
+            if (race.session == SES_RACE) {
+                if (k == 0) snprintf(b, sizeof b, "L%d", c->lap + 1);
+                else { const Car* a = ord[0]; int laps = a->lap - c->lap; float gap = (a->total - c->total) / fmaxf(a->v, 30.0f);
+                       if (laps > 0 && a->total - c->total > race.track.length) snprintf(b, sizeof b, "+%d LAP%s", laps, laps > 1 ? "S" : "");
+                       else snprintf(b, sizeof b, "+%.1f", gap); }
+                P.textR(tx + 158, yy - 1, c->pit != PIT_NONE ? "PIT" : b, c->pit != PIT_NONE ? DIM : col, 0.5f);
+            } else if (c->bestLap > 0) {
+                if (k == 0 || lead <= 0) { formatTime(t2, c->bestLap); P.textR(tx + 158, yy - 1, t2, col, 0.5f); }
+                else { snprintf(b, sizeof b, "+%.3f", c->bestLap - lead); P.textR(tx + 158, yy - 1, b, col, 0.5f); }
+            } else P.textR(tx + 158, yy - 1, c->pit == PIT_STOP ? "garage" : "no time", DIM, 0.5f);
+        }
+    } else {
+    // the timing: each class by best lap
+    std::vector<int> order = race.qualifyingOrder();
+    float tx = 132, ty = 26;
+    P.textR(tx + 158, ty - 11, "SQUARE: OVERALL", DIM, 0.42f);
+    int shownCls = -1, pos = 0, row = 0;
+    float leadBest[2] = {0, 0};
+    for (int num : order) {
+        const Car* c = nullptr; for (const Car& o : race.cars) if (o.number == num) c = &o;
+        if (!c) continue;
+        int cls = c->def->cls;
+        if (cls != shownCls) {
+            if (row >= 15) break;
+            shownCls = cls; pos = 0; leadBest[cls] = c->bestLap;
+            P.fill(tx, ty + row * 11, 160, 10, cls == CLASS_HYPER ? RGBA(200, 40, 40, 200) : RGBA(230, 130, 20, 200));
+            P.text(tx + 3, ty + row * 11 - 1, ERA_NAME[cls], WHITE, 0.5f);
+            row++;
+        }
+        pos++;
+        // each class: its top six, and you wherever you are
+        if (pos > 6 && !c->player) continue;
+        if (row >= 16) continue;
+        float yy = ty + row * 11;
+        if (c->player) P.fill(tx, yy, 160, 10, RGBA(255, 210, 40, 70));
+        u32 col = c->player ? RGBA(255, 220, 90) : WHITE;
+        snprintf(b, sizeof b, "%d", pos); P.textR(tx + 12, yy - 1, b, DIM, 0.5f);
+        snprintf(b, sizeof b, "#%d %s", c->number, c->def->make); P.text(tx + 16, yy - 1, b, col, 0.5f);
+        if (c->bestLap > 0) {
+            if (pos == 1 || leadBest[cls] <= 0) { formatTime(t2, c->bestLap); P.textR(tx + 158, yy - 1, t2, col, 0.5f); }
+            else { snprintf(b, sizeof b, "+%.3f", c->bestLap - leadBest[cls]); P.textR(tx + 158, yy - 1, b, col, 0.5f); }
+        } else P.textR(tx + 158, yy - 1, c->pit == PIT_STOP ? "garage" : "no time", DIM, 0.5f);
+        row++;
+    }
+    }
+    float left = fmaxf(0, race.sessionLength - race.time);
+    snprintf(b, sizeof b, "%s  %d:%02d left", race.session == SES_PRACTICE ? "PRACTICE" : "QUALIFYING", (int)left / 60, (int)left % 60);
+    P.text(6, 180, b, GOLD, 0.58f);
 }
 
 int Game::updateSetup(int dx, int dy, bool ok, bool back, bool trackGarage) {
-    int rows = trackGarage ? 12 : 9;
+    int rows = trackGarage ? SR_ROWS : SR_DRIVE + 1;
     setupSel = (setupSel + dy + rows) % rows;
     CarSetup& su = set.setup;
+    Chassis& ch = race.playerChassis;
     bool pf = parcFerme();
     if (dx) {
         auto step = [&](int& v, int d, int lo, int hi) { v += d; if (v < lo) v = lo; if (v > hi) v = hi; };
         switch (setupSel) {
-            case 0: if (!pf) step(su.wing, dx, 1, 5); break;
-            case 1: if (!pf) step(su.susp, dx, 0, 2); break;
-            case 2: if (!pf) step(su.gearing, dx, 0, 2); break;
-            case 3: step(su.brakeF, dx * 5, 30, 100); break;
-            case 4: step(su.brakeR, dx * 5, 20, 100); break;
-            case 5: step(su.map, dx, 0, MAP_COUNT - 1); break;
-            case 6: step(su.tyre, dx, TY_SOFT, TY_HARD); break;
-            case 7: step(su.fuel, dx * 10, 10, 100); break;
-            case 10:
+            case SR_WING: if (!pf) step(su.wing, dx, 1, 5); break;
+            case SR_SPRINGS: if (!pf) step(su.susp, dx, 0, 2); break;
+            case SR_RIDE: if (!pf) step(ch.ride, dx, 0, 2); break;
+            case SR_DIFF: if (!pf) step(ch.diff, dx, 0, 2); break;
+            case SR_GEARING: if (!pf) step(su.gearing, dx, 0, 2); break;
+            case SR_BRAKEF: step(su.brakeF, dx * 5, 30, 100); break;
+            case SR_BRAKER: step(su.brakeR, dx * 5, 20, 100); break;
+            case SR_PRESS: step(ch.press, dx, 0, 4); break;
+            case SR_MAP: step(su.map, dx, 0, MAP_COUNT - 1); break;
+            case SR_TYRE: {
+                // practice and qualifying: the full range, inters and wets too (the race starts on what the track calls for)
+                bool wetOk = raceLoaded && trackGarage && race.session != SES_RACE;
+                step(su.tyre, dx, TY_SOFT, wetOk ? TY_WET : TY_HARD);
+                if (!wetOk && su.tyre > TY_HARD) su.tyre = TY_HARD;
+                break;
+            }
+            case SR_FUEL: step(su.fuel, dx * 10, 10, 100); break;
+            case SR_TIME:
                 if (trackGarage && race.set.sessionMin > 5) { static const int A[3] = {1, 4, 16}; int k = race.timeAccel >= 16 ? 2 : (race.timeAccel >= 4 ? 1 : 0); k = (k + dx + 3) % 3; race.timeAccel = (float)A[k]; }
                 break;
         }
-        if (setupSel < 3 && pf) { snprintf(note, sizeof note, "Sealed: parc ferme"); noteT = 1.5f; }
+        if (setupSel < SR_BRAKEF && pf) { snprintf(note, sizeof note, "Sealed: parc ferme"); noteT = 1.5f; }
     }
     int leave = 0;
-    if (ok && setupSel == 8) leave = 1;
-    else if (ok && trackGarage && setupSel == 9) leave = 2;
-    else if (ok && trackGarage && setupSel == 11) leave = 3;
+    if (ok && setupSel == SR_DRIVE) leave = 1;
+    else if (ok && trackGarage && setupSel == SR_FLYING) leave = 2;
+    else if (ok && trackGarage && setupSel == SR_SKIP) leave = 3;
     else if (back && !trackGarage) leave = 1;
-    if (leave && !ttMode) setups.put(set.track, CARS[set.car].era, su);   // remembered for this circuit and era
+    if (leave && !ttMode) setups.put(set.track, CARS[set.car].era, su, ch);   // remembered for this circuit and era
     return leave;
 }
 

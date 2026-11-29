@@ -129,6 +129,14 @@ jobs:
       - name: Strong steering help never spins (every era, abuse at Spa)
         run: |
           for car in 3 13 23 33; do ./fl_test nospin spa $car 2; done
+      - name: Physics (air / track temperature by the clock, each tyre's wear, saves, low ride bottoming)
+        env:
+          ASAN_OPTIONS: detect_leaks=0
+        run: |
+          set -o pipefail
+          ./fl_test_asan temps x 2>/dev/null | grep -vE "^track"
+          ./fl_test_asan tyrewear imola 4 2>/dev/null | grep -E "^tyrewear"
+          EMR_CH="0 1 2" ./fl_test_asan physlap spa 0 3 2>/dev/null | grep -E "best|bottomed"
       - name: Cars, replay, steering help
         env:
           ASAN_OPTIONS: detect_leaks=0
