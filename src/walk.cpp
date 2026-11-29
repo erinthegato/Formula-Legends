@@ -399,7 +399,7 @@ void Game::updateWalkHQ(float dt, const Pad& p) {
         screen = SCR_TITLE; sel = 0; t = 0; walkList = false; walker.scene = -1;   // (the garage: in at the door)
         return;
     }
-    if (idle > cfg.attract && !aiDrivesPlayer) { idle = 0; introBegin(1); }
+    if (cfg.attractOn && idle > cfg.attract && !aiDrivesPlayer) { idle = 0; introBegin(1); }
 }
 
 void Game::drawWalkHQ(const V3& eye, const V3& fwd) {
