@@ -141,6 +141,38 @@ jobs:
           ./fl_test_asan temps x 2>/dev/null | grep -vE "^track"
           ./fl_test_asan tyrewear imola 4 2>/dev/null | grep -E "^tyrewear"
           EMR_CH="0 1 2" ./fl_test_asan physlap spa 0 3 2>/dev/null | grep -E "best|bottomed"
+      - name: From Endurance Motor Racing 2.0 -- driving (d-pad laps, overdriving, cameras, spotter)
+        env:
+          ASAN_OPTIONS: detect_leaks=0
+        run: |
+          set -o pipefail
+          ./fl_test_asan dpadlap imola 0 3 2>/dev/null | grep -E "^dpadlap"
+          ./fl_test_asan dpadlap imola 3 3 2>/dev/null | grep -E "^dpadlap"
+          for h in 0 1 2; do ./fl_test_asan overdrive spa 23 $h 2>/dev/null | grep -E "^overdrive"; done
+          ./fl_test_asan cam monza shots 2>/dev/null | grep -E "^chase"
+          ./fl_test_asan proximity x 2>/dev/null | grep -E "^proximity"
+      - name: From Endurance Motor Racing 2.0 -- on foot, the garage and the setup engineer
+        env:
+          ASAN_OPTIONS: detect_leaks=0
+        run: |
+          set -o pipefail
+          ./fl_test_asan walk shots 2>&1 | grep -E "^hq|^pit|^plan|^race|^stop|^setup|^get in"
+          ./fl_test_asan setupeng imola 2>/dev/null | grep -E "^setupeng"
+          ./fl_test_asan careereng shots 2>/dev/null | grep -E "^careereng"
+          ./fl_test_asan garagesight x 2>/dev/null | grep -E "^garagesight"
+          ./fl_test_asan practiceruns spa 2>/dev/null | grep -E "^practiceruns"
+          ./fl_test_asan flyspawn spa 2>/dev/null | grep -E "^flyspawn"
+          ./fl_test_asan loading shots 2>&1 | grep -E "^loading"
+      - name: From Endurance Motor Racing 2.0 -- the engineer's radio, trackside music, career debt, messages
+        env:
+          ASAN_OPTIONS: detect_leaks=0
+        run: |
+          set -o pipefail
+          ./fl_test_asan badradio monza 2>&1 | grep -E "^finish|^clips|^retirement|^setting"
+          ./fl_test_asan badradio monza 2>&1 | grep -qE "clips: [0-9]+ lines, 0 missing"
+          ./fl_test_asan trackmusic x 2>/dev/null | grep -E "^trackmusic"
+          ./fl_test_asan careerdebt x 2>/dev/null | grep -E "^careerdebt"
+          ./fl_test_asan msgqueue x 2>/dev/null | grep -E "^msgqueue"
       - name: Cars, replay, steering help
         env:
           ASAN_OPTIONS: detect_leaks=0
