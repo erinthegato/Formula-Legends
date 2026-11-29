@@ -378,6 +378,14 @@ void setVoice(int i, const CarDef* car, float rpm, float volume, float pan, bool
 }
 void silence() { for (auto& v : voices) v.vol = 0; }
 
+void musicCut() { mOn = false; musicTarget = 0; musicGain = 0; }
+bool quiet() {
+    if (mOn || musicGain > 0.001f) return false;
+    for (auto& v : voices) if (v.vol > 0.001f) return false;
+    for (auto& sh : shots) if (sh.clip >= 0 && sh.vol > 0.001f) return false;
+    return true;
+}
+
 void musicEnable(bool on) {
     if (!mLoaded) loadPlaylist();
     if (on && !mOn) {

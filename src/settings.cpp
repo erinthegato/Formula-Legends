@@ -37,7 +37,7 @@ void Config::setPreset(int p) {
     preset = p;
     if (p == 0) { fps = 0; distance = 0; scenery = true; effects3d = true; }
     if (p == 1) { fps = 0; distance = 1; scenery = true; effects3d = false; }
-    if (p == 2) { fps = 1; distance = 2; scenery = false; effects3d = false; }
+    if (p == 2 || p == 4) { fps = 1; distance = 2; scenery = false; effects3d = false; }
 }
 
 void Config::apply(int autoLevel) const {
@@ -48,9 +48,13 @@ void Config::apply(int autoLevel) const {
     int d = distance + (autoLevel > 2 ? autoLevel - 2 : 0); if (d > 2) d = 2;
     perf.distance = DIST[d]; perf.lodBias = LOD[d];
     perf.scenery = scenery && autoLevel < 2; perf.effects = effects3d && autoLevel < 1;
+    // Potato: the shortest view with only the near scenery, the other cars at their plainest, no shadows,
+    // smoke, mirrors or horizon, fewer raindrops, a coarser landscape, the lite intro
+    perf.potato = preset == 4;
+    if (perf.potato) { perf.distance = 0.42f; perf.lodBias = 0.5f; perf.scenery = false; perf.effects = false; }
     gfx::setSync(vsync, fps == 1 ? 2 : 1);
     // the terrain mesh (built when a circuit loads): coarser with the near draw distance (Performance)
-    Track::terrainCell = distance >= 2 ? 50.0f : 33.0f;
+    Track::terrainCell = preset == 4 ? 66.0f : (distance >= 2 ? 50.0f : 33.0f);     // (potato: half the landscape's triangles)
 }
 
 static const int VERSION = 8;

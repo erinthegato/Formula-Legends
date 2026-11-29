@@ -35,6 +35,8 @@ void musicSkip(int dir);       // +1 next song, -1 the one before
 void musicEra(int era);        // the era picked in the menus: its own songs join the shuffle (playlist.txt 3rd column)
 void musicPodium(bool on);
 bool musicPackMissing();
+void musicCut();               // off at once, no fade (loading); musicEnable(true) brings it back
+bool quiet();                  // (tests) no music, engine, effect, radio or loop playing
 const char* musicForced();    // the fixed piece playing instead of the playlist ("" for the playlist)      // the music pack (Vita: uma0:data/EnduranceMotorRacing2/DATA/music, or ux0:) isn't installed
 void musicFile(const char* file, bool once = false);   // play DATA/music/<file> instead of the playlist; nullptr = playlist
 float musicPos();              // seconds of the current piece actually heard     // the podium music, straight (not through the PA); off = back to the playlist

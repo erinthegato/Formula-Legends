@@ -120,7 +120,7 @@ void Game::introLoadBlock(int b) {
     RaceSettings s;
     for (int i = 0; i < TRACK_COUNT; i++) if (!strcmp(TRACKS[i].id, B.track)) s.track = i;
     s.car = eraFirstCar(B.era);
-    s.laps = 50; s.opponents = 7; s.difficulty = 2; s.startPos = 0;
+    s.laps = 50; s.opponents = cfg.preset == 4 ? 5 : 7; s.difficulty = 2; s.startPos = 0;   // (Potato: six cars for the reel)
     s.startType = START_STANDING; s.weather = B.weather; s.sessionMin = 600; s.rubber = 0.5f;
     if (raceLoaded) leaveRace();
     // practice: no race control (no safety cars), DRS free in its zones

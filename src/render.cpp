@@ -486,7 +486,7 @@ void Renderer::drawScene(const Race& r, const Camera& cam, bool hidePlayer) {
         int hr = (int)((haze & 255) * k * (1 - w * 0.3f) + 120 * w * 0.3f * k), hg = (int)(((haze >> 8) & 255) * k * (1 - w * 0.3f) + 125 * w * 0.3f * k), hb = (int)(((haze >> 16) & 255) * k * (1 - w * 0.3f) + 135 * w * 0.3f * k);
         haze = RGBA(hr, hg, hb);
     }
-    drawHorizon(t, cam, haze);
+    if (!perf.potato) drawHorizon(t, cam, haze);   // (potato: a plain sky)
     gfx::setFog(true, (260 - r.rain * 200) * perf.distance, (FAR_TRACK + 150 - r.rain * 520) * perf.distance, haze);
     gfx::setDepthTest(true); gfx::setDepthWrite(true); gfx::setBlend(false);
     float tanV = tanf(cam.fov * 3.14159f / 360.0f), tanH = tanV * sceneAspect;
@@ -534,6 +534,7 @@ void Renderer::drawScene(const Race& r, const Camera& cam, bool hidePlayer) {
         bool big = p.model == PROP_GRANDSTAND || p.model == PROP_CONTROL || p.model == PROP_BRIDGE || p.model == PROP_HOSPITALITY ||
                    p.model == PROP_GANTRY || p.model == PROP_BLEACHER || p.model == PROP_CRANE;
         float maxD = (tree ? (perf.scenery ? 420 : 170) : (big ? 900 : (perf.scenery ? 300 : 150))) * perf.distance;
+        if (perf.potato) maxD = (tree ? 110.0f : (big ? 600.0f : 120.0f)) * perf.distance;   // (potato: only the near scenery)
         float rad = md.scale[0] > md.scale[1] ? md.scale[0] : md.scale[1];
         rad = (rad > md.scale[2] ? rad : md.scale[2]) * p.scale * 1.2f;
         if (!visible(rel + V3(0, 0, md.scale[2] * p.scale), rad, cam, tanH, tanV, maxD)) continue;
@@ -546,7 +547,7 @@ void Renderer::drawScene(const Race& r, const Camera& cam, bool hidePlayer) {
         else gfx::drawModel(md.lod[lod].verts, md.lod[lod].count, md.matrix(place));
       }
     }
-    if (!sceneLite) { drawBoards(r, cam, tanH, tanV); drawPit(r, cam); drawTrackLife(r, cam); }
+    if (!sceneLite) { drawBoards(r, cam, tanH, tanV); drawPit(r, cam); if (!perf.potato) drawTrackLife(r, cam); }
     // cars
     for (const Car& c : r.cars) {
         if (hidePlayer && c.player) continue;
@@ -674,7 +675,7 @@ void Renderer::drawCar(const Car& c, const V3& eye, const V3& fwd, float tanH, f
     if (!inside && !visible(rel, 3.0f, cam, tanH, tanV, FAR_CARS * perf.distance)) return;   // (camRight / camUp set by drawScene)
     float d = len(rel);
     int lod = d < 28 * perf.lodBias ? 0 : (d < 75 * perf.lodBias ? 1 : 2);   // a 5 m car is ~95 px wide at 28 m, ~35 px at 75 m
-    if (sceneLite) lod = 2;                    // the mirror is a few pixels tall: the plainest body
+    if (sceneLite || (perf.potato && !c.player && !inside)) lod = 2;   // the mirror is a few pixels tall (potato: the other cars): the plainest body
     if (lod >= m.lodCount) lod = m.lodCount - 1;
     M4 place = M4::basis(c.fwd, c.left, c.up, rel);
     statVerts[3] += m.lod[lod].count;

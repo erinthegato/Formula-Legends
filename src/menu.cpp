@@ -1271,7 +1271,7 @@ void Game::screenTrophies(Panel& P) {
 
 void Game::screenOptions(Panel& P) {
     header(P, "SETTINGS");
-    static const char* PRESET[4] = {"Quality", "Balanced", "Performance", "Custom"};
+    static const char* PRESET[5] = {"Quality", "Balanced", "Performance", "Custom", "Potato"};
     static const char* DISTN[3] = {"Far", "Medium", "Near"};
     char v[25][56];
     auto vol = [](char* o, const char* name, int x) {

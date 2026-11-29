@@ -192,7 +192,11 @@ void Game::frame(float dt, const Pad& pad) {
     bool pausedOpt = (screen == SCR_OPTIONS || screen == SCR_CONTROLS || screen == SCR_REALISM) && optionsFrom == SCR_PAUSE;
     bool racing = raceLoaded && race.session == SES_RACE && (screen == SCR_RACE || screen == SCR_PAUSE || screen == SCR_TEAM || pausedOpt);
     if (screen == SCR_GARAGE) racing = false;
-    if (screen != SCR_PODIUM && screen != SCR_INTRO) sound::musicEnable(!racing && screen != SCR_PAUSE && !pausedOpt);
+    if (screen == SCR_LOADING) {
+        // loading behind the slideshow: everything quiet (the music used to restart a song every loading
+        // frame); it comes back with a fresh song once the session is on screen (musicEnable, next frame)
+        sound::musicCut(); sound::silence(); sound::stopEffects(); sound::loop(0, nullptr, 0); sound::loop(1, nullptr, 0);
+    } else if (screen != SCR_PODIUM && screen != SCR_INTRO) sound::musicEnable(!racing && screen != SCR_PAUSE && !pausedOpt);
     bool trackside = raceLoaded && race.session != SES_RACE && (screen == SCR_RACE || screen == SCR_GARAGE);
     sound::musicDirect(!trackside && screen != SCR_REEL);
     if (trackside) trackSpeakers();
@@ -1119,7 +1123,7 @@ void Game::drawRaceView() {
     R.drawWeather(race, cockpit);
     // PS Vita: rear-view mirror strip at the top (a second, lighter view of the scene); off while the
     // start lights show, in the pit-stop cinematics, and when automatic quality has had to step in
-    if (input::hasTouch() && cfg.mirror && autoLevel < 2 && !manage && !cine && !wall && (screen == SCR_RACE || screen == SCR_PAUSE) && race.countdown <= 0 && race.time > 1.5f) {
+    if (input::hasTouch() && cfg.mirror && autoLevel < 2 && !perf.potato && !manage && !cine && !wall && (screen == SCR_RACE || screen == SCR_PAUSE) && race.countdown <= 0 && race.time > 1.5f) {
         const float MX = SCREEN_W / 2 - 72, MY = 4, MW = 144, MH = 32;
         if (gfx::beginInset(MX, MY, MW, MH, R.skyColour(race))) {
             Camera m;
@@ -1390,7 +1394,11 @@ void Game::updateOptions(const Pad& p, int dx, int dy, bool ok, bool back) {
             case 2: step(cfg.engine, 0, 10); break;
             case 3: step(cfg.effects, 0, 10); break;
             case 4: step(cfg.radio, 0, 10); break;
-            case 5: cfg.setPreset((cfg.preset + dx + 3) % 3); break;
+            case 5: {   // Quality, Balanced, Performance, Potato (Custom: by changing a row below)
+                static const int ORD[4] = {0, 1, 2, 4};
+                int k = 0; for (int i = 0; i < 4; i++) if (ORD[i] == cfg.preset) k = i;
+                cfg.setPreset(ORD[(k + dx + 4) % 4]); break;
+            }
             case 6: cfg.vsync = !cfg.vsync; break;
             case 7: cfg.fps ^= 1; custom = true; break;
             case 8: cfg.distance = (cfg.distance + dx + 3) % 3; custom = true; break;
